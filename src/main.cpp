@@ -9,6 +9,14 @@ struct Bullet
     float speed;
 };
 
+enum class GameState
+{
+    MENU,
+    PLAYING,
+    PAUSED,
+    GAME_OVER
+};
+
 int main()
 {
     int WIDTH = 1280;
@@ -16,6 +24,8 @@ int main()
     InitWindow(WIDTH, HEIGHT, "Arena Survior");
 
     SetTargetFPS(60);
+
+    GameState currentState = GameState::MENU;
 
     // Player Properties
     Vector2 playerPosition = {640, 360};
@@ -27,6 +37,25 @@ int main()
     while (!WindowShouldClose())
     {
         float deltaTime = GetFrameTime();
+
+        if (currentState == GameState::MENU && IsKeyPressed(KEY_ENTER))
+        {
+            currentState = GameState::PLAYING;
+        }
+
+        if (currentState == GameState::PLAYING && IsKeyPressed(KEY_P))
+        {
+            currentState = GameState::PAUSED;
+        }
+
+        else if (currentState == GameState::PAUSED && IsKeyPressed(KEY_P))
+        {
+            currentState = GameState::PLAYING;
+        }
+        if (currentState == GameState::PLAYING && IsKeyPressed(KEY_G))
+        {
+            currentState = GameState::GAME_OVER;
+        }
         Vector2 movement = {0, 0};
 
         if (IsKeyDown(KEY_W))
@@ -82,12 +111,6 @@ int main()
             bullets.push_back(bullet);
         }
 
-        for (Bullet &bullet : bullets)
-        {
-            bullet.position.x += bullet.direction.x * bullet.speed * deltaTime;
-            bullet.position.y += bullet.direction.y * bullet.speed * deltaTime;
-        }
-
         for (auto it = bullets.begin(); it != bullets.end();)
         {
             Bullet &bullet = *it;
@@ -114,22 +137,53 @@ int main()
 
         DrawText("Arena Survivor", 20, 20, 30, RAYWHITE);
 
-        DrawCircleV(playerPosition, playerRadius, BLUE);
+        DrawText(
+            currentState == GameState::MENU ? "MENU" : currentState == GameState::PLAYING ? "PLAYING"
+                                                   : currentState == GameState::PAUSED    ? "PAUSED"
+                                                                                          : "GAME OVER",
+            20, 60, 20, GREEN);
 
-        Vector2 aimEnd = {
-            playerPosition.x + aimDirection.x * 40,
-            playerPosition.y + aimDirection.y * 40};
-
-        DrawLineEx(playerPosition, aimEnd, 4.0f, YELLOW);
-
-        for (const Bullet &bullet : bullets)
+        if (currentState == GameState::MENU)
         {
-            DrawCircleV(bullet.position, 5.0f, YELLOW);
+            DrawText("Press ENTER to Start", WIDTH / 2 - 140,
+                     HEIGHT / 2, 25, RAYWHITE);
         }
 
-        // DrawText(TextFormat("x : %.2f", playerPosition.x), 1100, 650, 25, YELLOW);
-        // DrawText(TextFormat("y : %.2f", playerPosition.y), 1100, 680, 25, YELLOW);
-        DrawText(TextFormat("Bullet Vector : %d", bullets.size()), 1000, 650, 25, YELLOW);
+        if (currentState == GameState::PAUSED)
+        {
+            DrawText("PAUSED", WIDTH / 2 - 70, HEIGHT / 2, 40, YELLOW);
+            DrawText("Press P to resume", WIDTH / 2 - 80, HEIGHT / 2 + 50, 20, RAYWHITE);
+        }
+
+        if (currentState == GameState::GAME_OVER)
+        {
+            DrawText("GAME OVER", WIDTH / 2 - 120,
+                     HEIGHT / 2, 40, RED);
+
+            DrawText("Your run has ended", WIDTH / 2 - 110,
+                     HEIGHT / 2 + 50, 20, RAYWHITE);
+        }
+
+        if (currentState == GameState::PLAYING)
+        {
+
+            DrawCircleV(playerPosition, playerRadius, BLUE);
+
+            Vector2 aimEnd = {
+                playerPosition.x + aimDirection.x * 40,
+                playerPosition.y + aimDirection.y * 40};
+
+            DrawLineEx(playerPosition, aimEnd, 4.0f, YELLOW);
+
+            for (const Bullet &bullet : bullets)
+            {
+                DrawCircleV(bullet.position, 5.0f, YELLOW);
+            }
+
+            // DrawText(TextFormat("x : %.2f", playerPosition.x), 1100, 650, 25, YELLOW);
+            // DrawText(TextFormat("y : %.2f", playerPosition.y), 1100, 680, 25, YELLOW);
+            DrawText(TextFormat("Bullet Vector : %d", bullets.size()), 1000, 650, 25, YELLOW);
+        }
 
         EndDrawing();
     }
