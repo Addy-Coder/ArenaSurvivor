@@ -17,6 +17,13 @@ enum class GameState
     GAME_OVER
 };
 
+struct Player
+{
+    Vector2 position;
+    float radius;
+    float speed;
+};
+
 int main()
 {
     int WIDTH = 1280;
@@ -28,11 +35,15 @@ int main()
     GameState currentState = GameState::MENU;
 
     // Player Properties
-    Vector2 playerPosition = {640, 360};
-    float playerRadius = 15.0f;
-    float playerSpeed = 300.0f;
+    Player player;
+    player.position = {640, 360};
+    player.radius = 15.0f;
+    player.speed = 300.0f;
 
     std::vector<Bullet> bullets;
+    float fireCoolDown = 0.25f;
+    float fireTimer = fireCoolDown;
+    bool rapidFireActive = false;
 
     while (!WindowShouldClose())
     {
@@ -57,77 +68,93 @@ int main()
             currentState = GameState::GAME_OVER;
         }
         Vector2 movement = {0, 0};
+        Vector2 aimDirection = {0, 0};
 
-        if (IsKeyDown(KEY_W))
+        if (currentState == GameState::PLAYING)
         {
-            movement.y -= 1;
-        }
+            fireTimer += deltaTime;
 
-        if (IsKeyDown(KEY_S))
-        {
-            movement.y += 1;
-        }
-
-        if (IsKeyDown(KEY_A))
-        {
-            movement.x -= 1;
-        }
-
-        if (IsKeyDown(KEY_D))
-        {
-            movement.x += 1;
-        }
-
-        if (Vector2Length(movement) > 0)
-        {
-            movement = Vector2Normalize(movement);
-        }
-
-        playerPosition.x += movement.x * playerSpeed * deltaTime;
-        playerPosition.y += movement.y * playerSpeed * deltaTime;
-
-        playerPosition.x = Clamp(playerPosition.x, playerRadius, WIDTH - playerRadius);
-        playerPosition.y = Clamp(playerPosition.y, playerRadius, HEIGHT - playerRadius);
-
-        Vector2 mousePosition = GetMousePosition();
-
-        Vector2 aimDirection = {
-            mousePosition.x - playerPosition.x,
-            mousePosition.y - playerPosition.y};
-
-        if (Vector2Length(aimDirection) > 0)
-        {
-            aimDirection = Vector2Normalize(aimDirection);
-        }
-
-        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
-        {
-            Bullet bullet;
-
-            bullet.position = playerPosition;
-            bullet.direction = aimDirection;
-            bullet.speed = 600.0f;
-
-            bullets.push_back(bullet);
-        }
-
-        for (auto it = bullets.begin(); it != bullets.end();)
-        {
-            Bullet &bullet = *it;
-
-            bullet.position.x += bullet.direction.x * bullet.speed * deltaTime;
-            bullet.position.y += bullet.direction.y * bullet.speed * deltaTime;
-
-            if (bullet.position.x < 0 ||
-                bullet.position.x > WIDTH ||
-                bullet.position.y < 0 ||
-                bullet.position.y > HEIGHT)
+            if (IsKeyPressed(KEY_R))
             {
-                it = bullets.erase(it);
+                TraceLog(LOG_INFO, "R is detected, Current Value : %s", rapidFireActive ? "true" : "false");
+                rapidFireActive = !rapidFireActive;
             }
-            else
+
+            if (IsKeyDown(KEY_W))
             {
-                ++it;
+                movement.y -= 1;
+            }
+
+            if (IsKeyDown(KEY_S))
+            {
+                movement.y += 1;
+            }
+
+            if (IsKeyDown(KEY_A))
+            {
+                movement.x -= 1;
+            }
+
+            if (IsKeyDown(KEY_D))
+            {
+                movement.x += 1;
+            }
+
+            if (Vector2Length(movement) > 0)
+            {
+                movement = Vector2Normalize(movement);
+            }
+
+            player.position.x += movement.x * player.speed * deltaTime;
+            player.position.y += movement.y * player.speed * deltaTime;
+
+            player.position.x = Clamp(player.position.x, player.radius, WIDTH - player.radius);
+            player.position.y = Clamp(player.position.y, player.radius, HEIGHT - player.radius);
+
+            Vector2 mousePosition = GetMousePosition();
+
+            aimDirection = {
+                mousePosition.x - player.position.x,
+                mousePosition.y - player.position.y};
+
+            if (Vector2Length(aimDirection) > 0)
+            {
+                aimDirection = Vector2Normalize(aimDirection);
+            }
+
+            bool shouldFire = rapidFireActive ? IsMouseButtonDown(MOUSE_BUTTON_LEFT) : IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+
+            if (shouldFire && fireTimer >= fireCoolDown)
+            {
+                Bullet bullet;
+
+                bullet.position = player.position;
+                bullet.direction = aimDirection;
+                bullet.speed = 600.0f;
+
+                bullets.push_back(bullet);
+
+                fireTimer = 0.0f;
+            }
+
+            for (auto it = bullets.begin(); it != bullets.end();)
+            {
+                Bullet &bullet = *it;
+
+                bullet.position.x += bullet.direction.x * bullet.speed * deltaTime;
+                bullet.position.y += bullet.direction.y * bullet.speed * deltaTime;
+
+                if (bullet.position.x < 0 ||
+                    bullet.position.x > WIDTH ||
+                    bullet.position.y < 0 ||
+                    bullet.position.y > HEIGHT)
+                {
+                    it = bullets.erase(it);
+                }
+                else
+                {
+                    ++it;
+                }
             }
         }
 
@@ -169,13 +196,13 @@ int main()
         if (currentState == GameState::PLAYING)
         {
 
-            DrawCircleV(playerPosition, playerRadius, BLUE);
+            DrawCircleV(player.position, player.radius, BLUE);
 
             Vector2 aimEnd = {
-                playerPosition.x + aimDirection.x * 40,
-                playerPosition.y + aimDirection.y * 40};
+                player.position.x + aimDirection.x * 40,
+                player.position.y + aimDirection.y * 40};
 
-            DrawLineEx(playerPosition, aimEnd, 4.0f, YELLOW);
+            DrawLineEx(player.position, aimEnd, 4.0f, YELLOW);
 
             for (const Bullet &bullet : bullets)
             {
