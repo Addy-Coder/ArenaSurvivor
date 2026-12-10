@@ -137,6 +137,8 @@ int main()
 
         DrawText("Arena Survivor", 20, 20, 30, RAYWHITE);
 
+        DrawFPS(20, 90);
+
         DrawText(
             currentState == GameState::MENU ? "MENU" : currentState == GameState::PLAYING ? "PLAYING"
                                                    : currentState == GameState::PAUSED    ? "PAUSED"
@@ -180,8 +182,6 @@ int main()
                 DrawCircleV(bullet.position, 5.0f, YELLOW);
             }
 
-            // DrawText(TextFormat("x : %.2f", playerPosition.x), 1100, 650, 25, YELLOW);
-            // DrawText(TextFormat("y : %.2f", playerPosition.y), 1100, 680, 25, YELLOW);
             DrawText(TextFormat("Bullet Vector : %d", bullets.size()), 1000, 650, 25, YELLOW);
         }
 
