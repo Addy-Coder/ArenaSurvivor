@@ -24,6 +24,62 @@ struct Player
     float speed;
 };
 
+struct Enemy
+{
+    Vector2 position;
+    float radius;
+    float speed;
+    float health;
+    float damage;
+};
+
+Vector2 GetRamdomSpawnPositions(int width, int height)
+{
+    int edge = GetRandomValue(0, 3);
+
+    switch (edge)
+    {
+    case 0:
+        return {(float)GetRandomValue(0, width), -20.0f};
+    case 1:
+        return {(float)GetRandomValue(0, width), height + 20.0f};
+    case 2:
+        return {-20.0f, (float)GetRandomValue(0, height)};
+    case 3:
+    default:
+        return {width + 20.0f, (float)GetRandomValue(0, height)};
+    }
+}
+
+bool IsSpawnPositionValid(Vector2 position, const std::vector<Enemy> &enemies)
+{
+    for (const Enemy &enemy : enemies)
+    {
+        float distance = Vector2Distance(position, enemy.position);
+        if (distance < 60.0f)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool TryGetValidSpawnPosition(int width, int height, const std::vector<Enemy> &enemies, Vector2 &result)
+{
+    const int maxAttempts = 20;
+    for (int i = 0; i < maxAttempts; i++)
+    {
+        Vector2 candidate = GetRamdomSpawnPositions(width, height);
+        if (IsSpawnPositionValid(candidate, enemies))
+        {
+            result = candidate;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 int main()
 {
     int WIDTH = 1280;
@@ -45,6 +101,8 @@ int main()
     float fireTimer = fireCoolDown;
     bool rapidFireActive = false;
 
+    std::vector<Enemy> enemies;
+
     while (!WindowShouldClose())
     {
         float deltaTime = GetFrameTime();
@@ -52,6 +110,30 @@ int main()
         if (currentState == GameState::MENU && IsKeyPressed(KEY_ENTER))
         {
             currentState = GameState::PLAYING;
+
+            for (int i = 0; i < 10; i++)
+            {
+                Vector2 spawnPosition;
+
+                if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
+                {
+                    Enemy enemy;
+                    enemy.position = spawnPosition;
+                    enemy.radius = 15.0f;
+                    enemy.damage = 10.0f;
+                    enemy.health = 100.0f;
+                    enemy.speed = 100.0f;
+
+                    enemies.push_back(enemy);
+
+                    TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f", enemy.position.x, enemy.position.y);
+                }
+                else
+                {
+                    TraceLog(LOG_WARNING, "Could not find a valid spawn position");
+                    break;
+                }
+            }
         }
 
         if (currentState == GameState::PLAYING && IsKeyPressed(KEY_P))
@@ -110,6 +192,21 @@ int main()
 
             player.position.x = Clamp(player.position.x, player.radius, WIDTH - player.radius);
             player.position.y = Clamp(player.position.y, player.radius, HEIGHT - player.radius);
+
+            for (Enemy &enemy : enemies)
+            {
+                Vector2 direction = Vector2Normalize(player.position - enemy.position);
+
+                enemy.position.x += direction.x * enemy.speed * deltaTime;
+                enemy.position.y += direction.y * enemy.speed * deltaTime;
+
+                // TraceLog(LOG_INFO, "Enemy Moving at : x=%0.1f, y=%0.1f", enemy.position.x, enemy.position.y);
+            }
+
+            // if (!enemies.empty())
+            // {
+            //     TraceLog(LOG_INFO, "Enemy Moving at : x=%0.1f, y=%0.1f", enemies[0].position.x, enemies[0].position.y);
+            // }
 
             Vector2 mousePosition = GetMousePosition();
 
