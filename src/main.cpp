@@ -27,7 +27,8 @@ struct Player
 enum class EnemyType
 {
     BASIC,
-    FAST
+    FAST,
+    TANK
 };
 
 struct Enemy
@@ -101,6 +102,12 @@ Enemy CreateEnemy(EnemyType enemyType, Vector2 position)
         enemy.speed = 180.0f;
         enemy.damage = 10.0f;
         return enemy;
+    case EnemyType::TANK:
+        enemy.radius = 22.0f;
+        enemy.health = 250.0f;
+        enemy.speed = 55.0f;
+        enemy.damage = 10.0f;
+        return enemy;
     case EnemyType::BASIC:
     default:
         enemy.radius = 15.0f;
@@ -108,6 +115,20 @@ Enemy CreateEnemy(EnemyType enemyType, Vector2 position)
         enemy.health = 100.0f;
         enemy.speed = 100.0f;
         return enemy;
+    }
+}
+
+EnemyType GetEnemyType(int index)
+{
+    switch (index % 3)
+    {
+    case 0:
+        return EnemyType::FAST;
+    case 1:
+        return EnemyType::TANK;
+    case 2:
+    default:
+        return EnemyType::BASIC;
     }
 }
 
@@ -134,6 +155,10 @@ int main()
 
     std::vector<Enemy> enemies;
 
+    float spawnInterval = 2.0f;
+    float spawnTimer = 0.0f;
+    const int maxEnemies = 20;
+
     while (!WindowShouldClose())
     {
         float deltaTime = GetFrameTime();
@@ -142,31 +167,31 @@ int main()
         {
             currentState = GameState::PLAYING;
 
-            for (int i = 0; i < 10; i++)
-            {
-                Vector2 spawnPosition;
+            // for (int i = 0; i < 10; i++)
+            // {
+            //     Vector2 spawnPosition;
 
-                if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
-                {
-                    EnemyType type = i % 2 == 0 ? EnemyType::BASIC : EnemyType::FAST;
+            //     if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
+            //     {
+            //         EnemyType type = GetEnemyType(i);
 
-                    Enemy enemy = CreateEnemy(type, spawnPosition);
+            //         Enemy enemy = CreateEnemy(type, spawnPosition);
 
-                    enemies.push_back(enemy);
+            //         enemies.push_back(enemy);
 
-                    TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f | Type:%s | Health:%.1f | Speed:%.1f",
-                             enemy.position.x,
-                             enemy.position.y,
-                             enemy.enemyType == EnemyType::BASIC ? "BASIC" : "FAST",
-                             enemy.health,
-                             enemy.speed);
-                }
-                else
-                {
-                    TraceLog(LOG_WARNING, "Could not find a valid spawn position");
-                    break;
-                }
-            }
+            //         TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f | Type:%d | Health:%.1f | Speed:%.1f",
+            //                  enemy.position.x,
+            //                  enemy.position.y,
+            //                  static_cast<int>(enemy.enemyType),
+            //                  enemy.health,
+            //                  enemy.speed);
+            //     }
+            //     else
+            //     {
+            //         TraceLog(LOG_WARNING, "Could not find a valid spawn position");
+            //         break;
+            //     }
+            // }
         }
 
         if (currentState == GameState::PLAYING && IsKeyPressed(KEY_P))
@@ -188,6 +213,31 @@ int main()
         if (currentState == GameState::PLAYING)
         {
             fireTimer += deltaTime;
+            spawnTimer += deltaTime;
+
+            if (spawnTimer > spawnInterval && enemies.size() < maxEnemies)
+            {
+                Vector2 spawnPosition;
+
+                if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
+                {
+                    EnemyType type = GetEnemyType(enemies.size());
+
+                    Enemy enemy = CreateEnemy(type, spawnPosition);
+
+                    enemies.push_back(enemy);
+
+                    TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f | Type:%d | Health:%.1f | Speed:%.1f >> Total Enemies : %d",
+                             enemy.position.x,
+                             enemy.position.y,
+                             static_cast<int>(enemy.enemyType),
+                             enemy.health,
+                             enemy.speed,
+                             enemies.size());
+                }
+
+                spawnTimer = 0.0f;
+            }
 
             if (IsKeyPressed(KEY_R))
             {
