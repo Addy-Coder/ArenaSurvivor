@@ -24,9 +24,16 @@ struct Player
     float speed;
 };
 
+enum class EnemyType
+{
+    BASIC,
+    FAST
+};
+
 struct Enemy
 {
     Vector2 position;
+    EnemyType enemyType;
     float radius;
     float speed;
     float health;
@@ -80,6 +87,30 @@ bool TryGetValidSpawnPosition(int width, int height, const std::vector<Enemy> &e
     return false;
 }
 
+Enemy CreateEnemy(EnemyType enemyType, Vector2 position)
+{
+    Enemy enemy;
+    enemy.position = position;
+    enemy.enemyType = enemyType;
+
+    switch (enemyType)
+    {
+    case EnemyType::FAST:
+        enemy.radius = 12.0f;
+        enemy.health = 50.0f;
+        enemy.speed = 180.0f;
+        enemy.damage = 10.0f;
+        return enemy;
+    case EnemyType::BASIC:
+    default:
+        enemy.radius = 15.0f;
+        enemy.damage = 10.0f;
+        enemy.health = 100.0f;
+        enemy.speed = 100.0f;
+        return enemy;
+    }
+}
+
 int main()
 {
     int WIDTH = 1280;
@@ -117,16 +148,18 @@ int main()
 
                 if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
                 {
-                    Enemy enemy;
-                    enemy.position = spawnPosition;
-                    enemy.radius = 15.0f;
-                    enemy.damage = 10.0f;
-                    enemy.health = 100.0f;
-                    enemy.speed = 100.0f;
+                    EnemyType type = i % 2 == 0 ? EnemyType::BASIC : EnemyType::FAST;
+
+                    Enemy enemy = CreateEnemy(type, spawnPosition);
 
                     enemies.push_back(enemy);
 
-                    TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f", enemy.position.x, enemy.position.y);
+                    TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f | Type:%s | Health:%.1f | Speed:%.1f",
+                             enemy.position.x,
+                             enemy.position.y,
+                             enemy.enemyType == EnemyType::BASIC ? "BASIC" : "FAST",
+                             enemy.health,
+                             enemy.speed);
                 }
                 else
                 {
