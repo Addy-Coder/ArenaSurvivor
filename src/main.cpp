@@ -23,6 +23,7 @@ struct Player
     Vector2 position;
     float radius;
     float speed;
+    float health;
 };
 
 enum class EnemyType
@@ -142,6 +143,13 @@ bool IsBulletCollidingWithEnemy(const Bullet &bullet, const Enemy &enemy)
     return distance <= bulletRadius + enemy.radius;
 }
 
+bool IsEnemyCollidingWithPlayer(const Enemy &enemy, const Player &player)
+{
+    float distance = Vector2Distance(enemy.position, player.position);
+
+    return distance <= player.radius + enemy.radius;
+}
+
 int main()
 {
     int WIDTH = 1280;
@@ -157,11 +165,14 @@ int main()
     player.position = {640, 360};
     player.radius = 15.0f;
     player.speed = 300.0f;
+    player.health = 100.0f;
 
     std::vector<Bullet> bullets;
     float fireCoolDown = 0.25f;
     float fireTimer = fireCoolDown;
     bool rapidFireActive = false;
+    float invulnerabilityDuration = 1.0f;
+    float invulnerabilityTimer = 0.0;
 
     std::vector<Enemy> enemies;
 
@@ -172,6 +183,11 @@ int main()
     while (!WindowShouldClose())
     {
         float deltaTime = GetFrameTime();
+
+        if (currentState == GameState::PLAYING && player.health <= 0)
+        {
+            currentState = GameState::GAME_OVER;
+        }
 
         if (currentState == GameState::MENU && IsKeyPressed(KEY_ENTER))
         {
@@ -187,10 +203,10 @@ int main()
         {
             currentState = GameState::PLAYING;
         }
-        if (currentState == GameState::PLAYING && IsKeyPressed(KEY_G))
-        {
-            currentState = GameState::GAME_OVER;
-        }
+        // if (currentState == GameState::PLAYING && IsKeyPressed(KEY_G))
+        // {
+        //     currentState = GameState::GAME_OVER;
+        // }
         Vector2 movement = {0, 0};
         Vector2 aimDirection = {0, 0};
 
@@ -198,6 +214,11 @@ int main()
         {
             fireTimer += deltaTime;
             spawnTimer += deltaTime;
+
+            if (invulnerabilityTimer > 0.0f)
+            {
+                invulnerabilityTimer -= deltaTime;
+            }
 
             if (spawnTimer > spawnInterval && enemies.size() < maxEnemies)
             {
@@ -260,6 +281,19 @@ int main()
             player.position.x = Clamp(player.position.x, player.radius, WIDTH - player.radius);
             player.position.y = Clamp(player.position.y, player.radius, HEIGHT - player.radius);
 
+            if (player.health > 0)
+            {
+                for (Enemy &enemy : enemies)
+                {
+                    if (invulnerabilityTimer <= 0.0 &&
+                        IsEnemyCollidingWithPlayer(enemy, player))
+                    {
+                        player.health -= enemy.damage;
+                        invulnerabilityTimer = invulnerabilityDuration;
+                        TraceLog(LOG_INFO, "Player has been hit, current health %.1f", player.health);
+                    }
+                }
+            }
             for (auto it = enemies.begin(); it != enemies.end();)
             {
                 Enemy &enemy = *it;
@@ -383,6 +417,8 @@ int main()
 
         if (currentState == GameState::PLAYING)
         {
+
+            DrawText(TextFormat("Health: %.0f", player.health), 20, 120, 20, WHITE);
 
             DrawCircleV(player.position, player.radius, BLUE);
 
