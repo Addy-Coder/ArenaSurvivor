@@ -7,6 +7,7 @@ struct Bullet
     Vector2 position;
     Vector2 direction;
     float speed;
+    float damage;
 };
 
 enum class GameState
@@ -132,6 +133,15 @@ EnemyType GetEnemyType(int index)
     }
 }
 
+bool IsBulletCollidingWithEnemy(const Bullet &bullet, const Enemy &enemy)
+{
+    const int bulletRadius = 5.0f;
+
+    float distance = Vector2Distance(bullet.position, enemy.position);
+
+    return distance <= bulletRadius + enemy.radius;
+}
+
 int main()
 {
     int WIDTH = 1280;
@@ -166,32 +176,6 @@ int main()
         if (currentState == GameState::MENU && IsKeyPressed(KEY_ENTER))
         {
             currentState = GameState::PLAYING;
-
-            // for (int i = 0; i < 10; i++)
-            // {
-            //     Vector2 spawnPosition;
-
-            //     if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
-            //     {
-            //         EnemyType type = GetEnemyType(i);
-
-            //         Enemy enemy = CreateEnemy(type, spawnPosition);
-
-            //         enemies.push_back(enemy);
-
-            //         TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f | Type:%d | Health:%.1f | Speed:%.1f",
-            //                  enemy.position.x,
-            //                  enemy.position.y,
-            //                  static_cast<int>(enemy.enemyType),
-            //                  enemy.health,
-            //                  enemy.speed);
-            //     }
-            //     else
-            //     {
-            //         TraceLog(LOG_WARNING, "Could not find a valid spawn position");
-            //         break;
-            //     }
-            // }
         }
 
         if (currentState == GameState::PLAYING && IsKeyPressed(KEY_P))
@@ -227,7 +211,7 @@ int main()
 
                     enemies.push_back(enemy);
 
-                    TraceLog(LOG_INFO, "Enemy Spawned at : x=%0.1f, y=%0.1f | Type:%d | Health:%.1f | Speed:%.1f >> Total Enemies : %d",
+                    TraceLog(LOG_INFO, "    : x=%0.1f, y=%0.1f | Type:%d | Health:%.1f | Speed:%.1f >> Total Enemies : %d",
                              enemy.position.x,
                              enemy.position.y,
                              static_cast<int>(enemy.enemyType),
@@ -276,14 +260,23 @@ int main()
             player.position.x = Clamp(player.position.x, player.radius, WIDTH - player.radius);
             player.position.y = Clamp(player.position.y, player.radius, HEIGHT - player.radius);
 
-            for (Enemy &enemy : enemies)
+            for (auto it = enemies.begin(); it != enemies.end();)
             {
-                Vector2 direction = Vector2Normalize(player.position - enemy.position);
+                Enemy &enemy = *it;
 
-                enemy.position.x += direction.x * enemy.speed * deltaTime;
-                enemy.position.y += direction.y * enemy.speed * deltaTime;
+                if (enemy.health <= 0)
+                {
+                    it = enemies.erase(it);
+                }
+                else
+                {
+                    Vector2 direction = Vector2Normalize(player.position - enemy.position);
 
-                // TraceLog(LOG_INFO, "Enemy Moving at : x=%0.1f, y=%0.1f", enemy.position.x, enemy.position.y);
+                    enemy.position.x += direction.x * enemy.speed * deltaTime;
+                    enemy.position.y += direction.y * enemy.speed * deltaTime;
+
+                    ++it;
+                }
             }
 
             // if (!enemies.empty())
@@ -311,6 +304,7 @@ int main()
                 bullet.position = player.position;
                 bullet.direction = aimDirection;
                 bullet.speed = 600.0f;
+                bullet.damage = 25.0f;
 
                 bullets.push_back(bullet);
 
@@ -324,7 +318,21 @@ int main()
                 bullet.position.x += bullet.direction.x * bullet.speed * deltaTime;
                 bullet.position.y += bullet.direction.y * bullet.speed * deltaTime;
 
-                if (bullet.position.x < 0 ||
+                bool bulletHit = false;
+
+                for (Enemy &enemy : enemies)
+                {
+                    if (enemy.health > 0 && IsBulletCollidingWithEnemy(bullet, enemy))
+                    {
+                        enemy.health -= bullet.damage;
+                        TraceLog(LOG_INFO, "Bullet collision with an enemy !!, health : %0.1f", enemy.health);
+                        bulletHit = true;
+                        break;
+                    }
+                }
+
+                if (bulletHit ||
+                    bullet.position.x < 0 ||
                     bullet.position.x > WIDTH ||
                     bullet.position.y < 0 ||
                     bullet.position.y > HEIGHT)
@@ -387,6 +395,11 @@ int main()
             for (const Bullet &bullet : bullets)
             {
                 DrawCircleV(bullet.position, 5.0f, YELLOW);
+            }
+
+            for (const Enemy &enemy : enemies)
+            {
+                DrawCircleV(enemy.position, enemy.radius, RED);
             }
 
             DrawText(TextFormat("Bullet Vector : %d", bullets.size()), 1000, 650, 25, YELLOW);
