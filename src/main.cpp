@@ -283,8 +283,9 @@ int main()
 
             if (player.health > 0)
             {
-                for (Enemy &enemy : enemies)
+                for (auto it = enemies.begin(); it != enemies.end(); ++it)
                 {
+                    Enemy &enemy = *it;
                     if (invulnerabilityTimer <= 0.0 &&
                         IsEnemyCollidingWithPlayer(enemy, player))
                     {
