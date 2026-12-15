@@ -18,6 +18,22 @@ enum class GameState
     GAME_OVER
 };
 
+struct WaveManager
+{
+    int currentWave;
+    int enemiesToSpawn;
+    int enemiesSpawned;
+    float spawnInterval;
+    float spawnTimer;
+    int score;
+    float survivalTime;
+    bool isWaveCompleted;
+    float interWaveDelay;
+    float interWaveTimer;
+    float enemyHealthMultiplier;
+    float enemySpeedMultiplier;
+};
+
 struct Player
 {
     Vector2 position;
@@ -90,7 +106,7 @@ bool TryGetValidSpawnPosition(int width, int height, const std::vector<Enemy> &e
     return false;
 }
 
-Enemy CreateEnemy(EnemyType enemyType, Vector2 position)
+Enemy CreateEnemy(EnemyType enemyType, Vector2 position, float healthMultiplier, float speedMultiplier)
 {
     Enemy enemy;
     enemy.position = position;
@@ -103,12 +119,16 @@ Enemy CreateEnemy(EnemyType enemyType, Vector2 position)
         enemy.health = 50.0f;
         enemy.speed = 180.0f;
         enemy.damage = 10.0f;
+        enemy.health *= healthMultiplier;
+        enemy.speed *= speedMultiplier;
         return enemy;
     case EnemyType::TANK:
         enemy.radius = 22.0f;
         enemy.health = 250.0f;
         enemy.speed = 55.0f;
         enemy.damage = 10.0f;
+        enemy.health *= healthMultiplier;
+        enemy.speed *= speedMultiplier;
         return enemy;
     case EnemyType::BASIC:
     default:
@@ -116,22 +136,25 @@ Enemy CreateEnemy(EnemyType enemyType, Vector2 position)
         enemy.damage = 10.0f;
         enemy.health = 100.0f;
         enemy.speed = 100.0f;
+        enemy.health *= healthMultiplier;
+        enemy.speed *= speedMultiplier;
         return enemy;
     }
 }
 
-EnemyType GetEnemyType(int index)
+EnemyType GetEnemyType(int index, int currentWave)
 {
-    switch (index % 3)
+    if (currentWave >= 2 && index % 3 == 1)
     {
-    case 0:
-        return EnemyType::FAST;
-    case 1:
         return EnemyType::TANK;
-    case 2:
-    default:
-        return EnemyType::BASIC;
     }
+
+    if (index % 2 == 0)
+    {
+        return EnemyType::FAST;
+    }
+
+    return EnemyType::BASIC;
 }
 
 bool IsBulletCollidingWithEnemy(const Bullet &bullet, const Enemy &enemy)
@@ -176,9 +199,21 @@ int main()
 
     std::vector<Enemy> enemies;
 
-    float spawnInterval = 2.0f;
-    float spawnTimer = 0.0f;
     const int maxEnemies = 20;
+
+    WaveManager waveManager;
+    waveManager.currentWave = 1;
+    waveManager.enemiesToSpawn = 10 + (waveManager.currentWave - 1) * 5;
+    waveManager.enemiesSpawned = 0;
+    waveManager.spawnInterval = 2.0f;
+    waveManager.spawnTimer = 0.0f;
+    waveManager.score = 0;
+    waveManager.survivalTime = 0.0f;
+    waveManager.isWaveCompleted = false;
+    waveManager.interWaveDelay = 3.0f;
+    waveManager.interWaveTimer = 0.0f;
+    waveManager.enemyHealthMultiplier = 1.0f;
+    waveManager.enemySpeedMultiplier = 1.0f;
 
     while (!WindowShouldClose())
     {
@@ -187,6 +222,25 @@ int main()
         if (currentState == GameState::PLAYING && player.health <= 0)
         {
             currentState = GameState::GAME_OVER;
+        }
+
+        if (currentState == GameState::GAME_OVER && IsKeyPressed(KEY_ENTER))
+        {
+            player.position = {640, 360};
+            player.health = 100.0f;
+            bullets.clear();
+            enemies.clear();
+            waveManager.currentWave = 1;
+            waveManager.enemiesToSpawn = 10;
+            waveManager.enemiesSpawned = 0;
+            waveManager.spawnTimer = 0.0f;
+            waveManager.interWaveTimer = 0.0f;
+            waveManager.isWaveCompleted = false;
+            waveManager.survivalTime = 0.0f;
+            fireTimer = fireCoolDown;
+            rapidFireActive = false;
+            invulnerabilityTimer = 0.0f;
+            currentState = GameState::PLAYING;
         }
 
         if (currentState == GameState::MENU && IsKeyPressed(KEY_ENTER))
@@ -213,24 +267,27 @@ int main()
         if (currentState == GameState::PLAYING)
         {
             fireTimer += deltaTime;
-            spawnTimer += deltaTime;
+            waveManager.spawnTimer += deltaTime;
+            waveManager.survivalTime += deltaTime;
 
             if (invulnerabilityTimer > 0.0f)
             {
                 invulnerabilityTimer -= deltaTime;
             }
 
-            if (spawnTimer > spawnInterval && enemies.size() < maxEnemies)
+            if (waveManager.spawnTimer > waveManager.spawnInterval && enemies.size() < maxEnemies && waveManager.enemiesToSpawn > 0)
             {
                 Vector2 spawnPosition;
 
                 if (TryGetValidSpawnPosition(WIDTH, HEIGHT, enemies, spawnPosition))
                 {
-                    EnemyType type = GetEnemyType(enemies.size());
+                    EnemyType type = GetEnemyType(enemies.size(), waveManager.currentWave);
 
-                    Enemy enemy = CreateEnemy(type, spawnPosition);
+                    Enemy enemy = CreateEnemy(type, spawnPosition, waveManager.enemyHealthMultiplier, waveManager.enemySpeedMultiplier);
 
                     enemies.push_back(enemy);
+                    waveManager.enemiesSpawned++;
+                    waveManager.enemiesToSpawn--;
 
                     TraceLog(LOG_INFO, "    : x=%0.1f, y=%0.1f | Type:%d | Health:%.1f | Speed:%.1f >> Total Enemies : %d",
                              enemy.position.x,
@@ -241,7 +298,36 @@ int main()
                              enemies.size());
                 }
 
-                spawnTimer = 0.0f;
+                waveManager.spawnTimer = 0.0f;
+            }
+
+            if (waveManager.enemiesToSpawn == 0 && enemies.empty() && !waveManager.isWaveCompleted)
+            {
+                waveManager.isWaveCompleted = true;
+                TraceLog(LOG_INFO, "Wave %d Completed !!", waveManager.currentWave);
+            }
+
+            if (waveManager.isWaveCompleted)
+            {
+                waveManager.interWaveTimer += deltaTime;
+            }
+
+            if (waveManager.isWaveCompleted && waveManager.interWaveTimer >= waveManager.interWaveDelay)
+            {
+                waveManager.currentWave++;
+
+                waveManager.enemyHealthMultiplier = 1.0f + (waveManager.currentWave - 1) * 0.10f;
+
+                waveManager.enemySpeedMultiplier = 1.0f + (waveManager.currentWave - 1) * 0.05f;
+
+                waveManager.enemiesToSpawn = 10;
+                waveManager.enemiesSpawned = 0;
+
+                waveManager.spawnTimer = 0.0f;
+                waveManager.interWaveTimer = 0.0f;
+                waveManager.isWaveCompleted = false;
+
+                TraceLog(LOG_INFO, "Starting Wave %d", waveManager.currentWave);
             }
 
             if (IsKeyPressed(KEY_R))
@@ -301,6 +387,18 @@ int main()
 
                 if (enemy.health <= 0)
                 {
+                    if (enemy.enemyType == EnemyType::BASIC)
+                    {
+                        waveManager.score += 10;
+                    }
+                    else if (enemy.enemyType == EnemyType::FAST)
+                    {
+                        waveManager.score += 15;
+                    }
+                    else if (enemy.enemyType == EnemyType::TANK)
+                    {
+                        waveManager.score += 30;
+                    }
                     it = enemies.erase(it);
                 }
                 else
@@ -440,6 +538,8 @@ int main()
             }
 
             DrawText(TextFormat("Bullet Vector : %d", bullets.size()), 1000, 650, 25, YELLOW);
+
+            DrawText(TextFormat("Survival Time: %.1f", waveManager.survivalTime), 20, 150, 20, WHITE);
         }
 
         EndDrawing();
